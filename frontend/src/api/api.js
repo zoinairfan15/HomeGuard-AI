@@ -1,6 +1,9 @@
 // One place for the backend address. To use another address, create frontend/.env with
 //   VITE_API_URL=http://<address>:8000
-export const BASE_URL = (import.meta.env.VITE_API_URL || "http://localhost:8000").replace(/\/$/, "");
+export const BASE_URL = (
+  import.meta.env.VITE_API_URL ||
+  "https://homeguard-ai-backend.onrender.com"
+).replace(/\/$/, "");
 
 const TOKEN_KEY = "token";
 
