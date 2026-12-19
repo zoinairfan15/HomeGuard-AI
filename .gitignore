@@ -48,3 +48,6 @@ backend/verify_arcface_embeddings.py
 
 # Local database backup files
 backend/*_backup_*.sql
+
+
+backend/isrgrootx1.pem
