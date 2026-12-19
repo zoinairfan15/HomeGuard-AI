@@ -1,42 +1,50 @@
-# Virtual environment
-.venv/
-venv/
-env/
 
-# Environment variables / secrets
-.env
-*.env
-
-# Python cache
+# Python
 __pycache__/
 *.py[cod]
+.pytest_cache/
+.venv/
+venv/
 
-# Temporary files
-*.tmp
-*.temp
-temp/
-tmp/
+# Environment and secrets
+.env
+.env.*
+!.env.example
 
 # IDE
 .vscode/
 .idea/
 
-# OS files
-.DS_Store
-Thumbs.db
-
-# Generated snapshots
-backend/photos/snapshots/*
-!backend/photos/snapshots/.gitkeep
-
 # Logs
 *.log
 
-# Node
-node_modules/
-frontend/node_modules/
-frontend/dist/
+# Generated debugging files
+debug_aligned_face.jpg
 
-# Build/cache
-.cache/
-*.pyc
+# Generated camera footage and private face images
+backend/photos/*
+backend/clips/*
+
+# Generated database backups
+*.sql
+
+
+
+# Personal face photographs
+Sneha_*_Photo.jpeg
+
+# Debug images and generated files
+backend/debug_face_crop.jpg
+backend/zoina_contact_sheet.jpg
+backend/zoina_embeddings_backup.json
+camera_test.jpg
+
+# Local testing scripts
+backend/check_arcface_distances.py
+backend/check_libs.py
+backend/check_photo.py
+backend/test_db.py
+backend/verify_arcface_embeddings.py
+
+# Local database backup files
+backend/*_backup_*.sql

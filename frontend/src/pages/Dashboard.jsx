@@ -6,8 +6,12 @@ export default function Dashboard() {
 
   useEffect(() => {
     const load = async () => {
-      const [countRes, alerts, members] = await Promise.all([getUnreadCount(), getAlerts(), getMembers()]);
-      setStats({ unread: countRes.unread, totalAlerts: alerts.length, members: members.length });
+      try {
+        const [countRes, alerts, members] = await Promise.all([getUnreadCount(), getAlerts(), getMembers()]);
+        setStats({ unread: countRes.unread, totalAlerts: alerts.length, members: members.length });
+      } catch {
+        // an expired login sends you to the login page (api.js); keep the old numbers if the server is briefly unreachable
+      }
     };
     load();
     const interval = setInterval(load, 10000); // refresh every 10s

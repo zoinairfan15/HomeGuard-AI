@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { loginUser } from "../api/api";
+import { loginUser, setToken } from "../api/api";
 
 export default function Login() {
   const [form, setForm] = useState({ username: "", password: "" });
@@ -12,10 +12,10 @@ export default function Login() {
     setLoading(true); setError("");
     try {
       const data = await loginUser(form.username, form.password);
-      localStorage.setItem("token", data.access_token);
+      setToken(data.access_token);
       navigate("/");
-    } catch {
-      setError("Invalid username or password.");
+    } catch (e) {
+      setError(e.message || "Invalid username or password.");
     } finally { setLoading(false); }
   };
 

@@ -1,85 +1,110 @@
-const BASE_URL = "http://localhost:8000";
+// One place for the backend address. To use another address, create frontend/.env with
+//   VITE_API_URL=http://<address>:8000
+export const BASE_URL = (import.meta.env.VITE_API_URL || "http://localhost:8000").replace(/\/$/, "");
 
-function authHeaders() {
-  const token = localStorage.getItem("token");
-  return { Authorization: `Bearer ${token}`, "Content-Type": "application/json" };
-}
+const TOKEN_KEY = "token";
 
-// ── Auth ──────────────────────────────────────────────────────────────────────
-export async function loginUser(username, password) {
-  const form = new URLSearchParams({ username, password });
-  const res = await fetch(`${BASE_URL}/auth/login`, { method: "POST", body: form });
-  if (!res.ok) throw new Error("Invalid credentials");
-  return res.json();
-}
+// The login token is kept in sessionStorage: the browser erases it when the tab or the browser
+// is closed, so every new visit starts at the login page.
+// The old version kept the token in localStorage FOREVER (even after it expired). Remove it once.
+try { localStorage.removeItem(TOKEN_KEY); } catch { /* ignore */ }
 
-export async function registerUser(username, password, role = "admin") {
-  const res = await fetch(`${BASE_URL}/auth/register`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ username, password, role }),
-  });
-  if (!res.ok) {
-    const err = await res.json();
-    throw new Error(err.detail || "Registration failed");
+export const getToken = () => sessionStorage.getItem(TOKEN_KEY);
+export const setToken = (token) => sessionStorage.setItem(TOKEN_KEY, token);
+
+function tokenPayload() {
+  const token = getToken();
+  if (!token) return null;
+  try {
+    return JSON.parse(atob(token.split(".")[1].replace(/-/g, "+").replace(/_/g, "/")));
+  } catch {
+    return null;
   }
-  return res.json();
 }
 
-export async function getMe() {
-  const res = await fetch(`${BASE_URL}/auth/me`, { headers: authHeaders() });
-  return res.json();
+// True only if there is a token AND it has not expired yet.
+export function isLoggedIn() {
+  const payload = tokenPayload();
+  return !!payload && typeof payload.exp === "number" && payload.exp * 1000 > Date.now();
 }
 
-// ── Members ───────────────────────────────────────────────────────────────────
-export async function getMembers() {
-  const res = await fetch(`${BASE_URL}/members/`, { headers: authHeaders() });
-  return res.json();
+export function logout() {
+  sessionStorage.removeItem(TOKEN_KEY);
+  window.location.assign("/login");   // full reload: no old data stays on screen
 }
 
-export async function registerMember(name, relation, photoFile) {
+// Every request goes through here.
+//  - adds the login token
+//  - a 401 (token expired / not valid) sends you back to the login page
+//  - any other error becomes a readable Error, instead of being shown as if it were data
+async function request(path, { method = "GET", json, form, auth = true, raw = false } = {}) {
+  const headers = {};
+  const token = getToken();
+  if (auth && token) headers.Authorization = `Bearer ${token}`;
+
+  let body;
+  if (json !== undefined) {
+    headers["Content-Type"] = "application/json";
+    body = JSON.stringify(json);
+  } else if (form) {
+    body = form;   // FormData or URLSearchParams: the browser sets the content type
+  }
+
+  let res;
+  try {
+    res = await fetch(BASE_URL + path, { method, headers, body });
+  } catch {
+    throw new Error(`Cannot reach the backend at ${BASE_URL}. Is it running?`);
+  }
+
+  if (res.status === 401 && auth) {
+    logout();
+    throw new Error("Your session has expired. Please log in again.");
+  }
+  if (!res.ok) {
+    let message = `Request failed (${res.status})`;
+    try {
+      const data = await res.json();
+      if (typeof data.detail === "string") message = data.detail;
+      else if (Array.isArray(data.detail)) message = data.detail.map((d) => d.msg).join("; ");
+    } catch { /* keep the default message */ }
+    throw new Error(message);
+  }
+  return raw ? res : res.json();
+}
+
+// Images and videos are protected by the login, so they are fetched with the token
+// and shown from a temporary browser URL.
+export async function fetchBlob(path) {
+  const res = await request(path, { raw: true });
+  return res.blob();
+}
+
+// ── Auth ──
+export const loginUser = (username, password) =>
+  request("/auth/login", { method: "POST", form: new URLSearchParams({ username, password }), auth: false });
+
+export const registerUser = (username, password, role = "admin") =>
+  request("/auth/register", { method: "POST", json: { username, password, role } });
+
+export const getMe = () => request("/auth/me");
+
+// ── Members ──
+export const getMembers = () => request("/members/");
+
+export function registerMember(name, relation, photoFiles) {
   const fd = new FormData();
   fd.append("name", name);
   fd.append("relation", relation);
-  fd.append("photo", photoFile);
-  const res = await fetch(`${BASE_URL}/members/register`, {
-    method: "POST",
-    headers: { Authorization: `Bearer ${localStorage.getItem("token")}` },
-    body: fd,
-  });
-  if (!res.ok) {
-    const err = await res.json();
-    throw new Error(err.detail || "Registration failed");
-  }
-  return res.json();
+  // accepts one file or a list of files
+  [].concat(photoFiles).forEach((f) => fd.append("photos", f));
+  return request("/members/register", { method: "POST", form: fd });
 }
 
-export async function deleteMember(id) {
-  const res = await fetch(`${BASE_URL}/members/${id}`, {
-    method: "DELETE",
-    headers: authHeaders(),
-  });
-  return res.json();
-}
+export const deleteMember = (id) => request(`/members/${id}`, { method: "DELETE" });
 
-// ── Alerts ────────────────────────────────────────────────────────────────────
-export async function getAlerts() {
-  const res = await fetch(`${BASE_URL}/alerts/`, { headers: authHeaders() });
-  return res.json();
-}
-
-export async function getUnreadCount() {
-  const res = await fetch(`${BASE_URL}/alerts/unread-count`, { headers: authHeaders() });
-  return res.json();
-}
-
-export async function markAllRead() {
-  await fetch(`${BASE_URL}/alerts/mark-all-read`, {
-    method: "PATCH",
-    headers: authHeaders(),
-  });
-}
-
-export function snapshotUrl(alertId) {
-  return `${BASE_URL}/alerts/snapshot/${alertId}?token=${localStorage.getItem("token")}`;
-}
+// ── Alerts ──
+export const getAlerts = () => request("/alerts/");
+export const getUnreadCount = () => request("/alerts/unread-count");
+export const markAllRead = () => request("/alerts/mark-all-read", { method: "PATCH" });
+export const markRead = (id) => request(`/alerts/${id}/read`, { method: "PATCH" });

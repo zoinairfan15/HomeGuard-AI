@@ -1,9 +1,7 @@
-import { Link, useNavigate } from "react-router-dom";
+import { Link } from "react-router-dom";
+import { logout } from "../api/api";
 
 export default function Navbar() {
-  const navigate = useNavigate();
-  const logout = () => { localStorage.removeItem("token"); navigate("/login"); };
-
   return (
     <nav style={{ background: "#1a1a2e", padding: "12px 24px", display: "flex", gap: "24px", alignItems: "center" }}>
       <span style={{ color: "#e94560", fontWeight: "bold", fontSize: "18px" }}>🔒 HomeGuard AI</span>
